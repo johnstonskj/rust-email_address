@@ -37,7 +37,7 @@ sqlx-core = "0.9"
 # RUSTSEC-2026-0459: Update libsqlite-sys to address security advisory
 # libsqlite3-sys = "0.39"
 
-[lints.rust]
+[workspace.lints.rust]
 absolute_paths_not_starting_with_crate = "warn"
 anonymous_parameters = "deny"
 bare_trait_objects = "deny"
@@ -66,10 +66,10 @@ unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"
 unused = { level = "warn", priority = -1 }
 
-[lints.rustdoc]
+[workspace.lints.rustdoc]
 all = "warn"
 missing_crate_level_docs = "warn"
 broken_intra_doc_links = "warn"
 
-[lints.clippy]
+[workspace.lints.clippy]
 all = "warn"
