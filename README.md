@@ -81,6 +81,15 @@ assert_eq!(
 
 ## Changes
 
+### Unreleased
+
+* Fixed bug: domain labels no longer accept local-part `atext` characters such as
+  `_`, `$`, `!`, `%` and `+`. Domain labels are now restricted to the RFC 1034 /
+  RFC 5321 `Ldh-str` set (ASCII letters, digits and hyphens), while still allowing
+  non-ASCII characters for internationalized domain names. For example
+  `i.like.underscores@but_they_are_not_allowed_in_this_part` is now correctly
+  rejected.
+
 ### Version 0.2.10
 
 * Merged pull requests:
