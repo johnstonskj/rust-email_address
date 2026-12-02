@@ -940,7 +940,7 @@ fn parse_text_domain(part: &str, options: Options) -> Result<(), Error> {
             return Error::SubDomainTooLong.into();
         }
 
-        if !is_atom(sub_part) {
+        if !sub_part.chars().all(is_sub_domain_char) {
             return Error::InvalidCharacter.into();
         }
 
@@ -1013,6 +1013,18 @@ fn is_atext(c: char) -> bool {
 
 fn is_atom(s: &str) -> bool {
     !s.is_empty() && s.chars().all(is_atext)
+}
+
+// A single character of a domain `sub-domain`/label. Per RFC 1034 §3.5 and RFC 5321
+// §4.1.2 a label is an `Ldh-str` restricted to ASCII letters, digits and hyphens;
+// this is also what the WHATWG HTML "valid e-mail address" production requires. The
+// `atext` set used for the local-part is far wider (it allows `_`, `$`, `!`, ... ),
+// so it must not be reused for domain labels or invalid hosts such as
+// `but_they_are_not_allowed_in_this_part` would be accepted. Non-ASCII characters are
+// still permitted so that internationalized domain names / U-labels (RFC 5890, RFC
+// 6531) continue to validate.
+fn is_sub_domain_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '-' || !c.is_ascii()
 }
 
 fn is_dot_atom_text(s: &str) -> bool {

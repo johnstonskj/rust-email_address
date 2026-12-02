@@ -390,6 +390,34 @@ fn test_bad_examples_from_wikipedia_06() {
 }
 
 #[test]
+fn test_bad_examples_from_wikipedia_07() {
+    expect(
+        "i.like.underscores@but_they_are_not_allowed_in_this_part",
+        Error::InvalidCharacter,
+        Some("underscores are not allowed in a domain label"),
+    );
+}
+
+#[test]
+fn test_bad_example_domain_label_specials() {
+    // The `atext` character set permitted in a local-part (`!`, `#`, `$`, `%`, ...)
+    // must not be accepted in a domain label; those are not `Ldh-str` characters.
+    for address in [
+        "user@exa$mple.com",
+        "user@ex!ample.com",
+        "user@ex%ample.com",
+        "user@ex+ample.com",
+        "user@foo_bar.com",
+    ] {
+        expect(
+            address,
+            Error::InvalidCharacter,
+            Some("special characters are not allowed in a domain label"),
+        );
+    }
+}
+
+#[test]
 fn test_bad_example_01() {
     expect(
         "foo@example.v1234567890123456789012345678901234567890123456789012345678901234v.com",
