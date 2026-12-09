@@ -189,7 +189,7 @@ fn test_good_examples_02() {
             allow_domain_literal: true,
             ..Default::default()
         },
-        Some("minimum sub domains"),
+        Some("domain literal, out-of-range IPv4"),
     );
 }
 
@@ -201,7 +201,7 @@ fn test_good_examples_03() {
             allow_domain_literal: true,
             ..Default::default()
         },
-        Some("minimum sub domains"),
+        Some("domain literal, out-of-range IPv6 group"),
     );
 }
 
@@ -213,7 +213,7 @@ fn test_good_examples_04() {
             allow_domain_literal: true,
             ..Default::default()
         },
-        Some("minimum sub domains"),
+        Some("domain literal, too few IPv6 groups"),
     );
 }
 
@@ -225,7 +225,7 @@ fn test_good_examples_05() {
             allow_domain_literal: true,
             ..Default::default()
         },
-        Some("minimum sub domains"),
+        Some("domain literal, out-of-range IPv4-mapped IPv6"),
     );
 }
 
@@ -237,7 +237,7 @@ fn test_good_examples_06() {
             allow_domain_literal: true,
             ..Default::default()
         },
-        Some("minimum sub domains"),
+        Some("domain literal, non-hex IPv6 digit"),
     );
 }
 
@@ -249,7 +249,7 @@ fn test_good_examples_07() {
             allow_domain_literal: true,
             ..Default::default()
         },
-        Some("minimum sub domains"),
+        Some("domain literal, non-hex IPv6 digit (mixed case)"),
     );
 }
 
@@ -261,7 +261,7 @@ fn test_good_examples_08() {
             allow_domain_literal: true,
             ..Default::default()
         },
-        Some("minimum sub domains"),
+        Some("domain literal, non-hex IPv4-mapped prefix"),
     );
 }
 
@@ -394,7 +394,7 @@ fn test_bad_example_01() {
     expect(
         "foo@example.v1234567890123456789012345678901234567890123456789012345678901234v.com",
         Error::SubDomainTooLong,
-        Some("domain part is longer than 64 characters"),
+        Some("domain label is longer than 63 characters"),
     );
 }
 
