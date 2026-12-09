@@ -183,86 +183,21 @@ fn test_good_examples_01() {
 
 #[test]
 fn test_good_examples_02() {
-    valid_with_options(
-        "email@[127.0.0.256]",
-        Options {
-            allow_domain_literal: true,
-            ..Default::default()
-        },
-        Some("domain literal, out-of-range IPv4"),
-    );
-}
-
-#[test]
-fn test_good_examples_03() {
-    valid_with_options(
-        "email@[2001:db8::12345]",
-        Options {
-            allow_domain_literal: true,
-            ..Default::default()
-        },
-        Some("domain literal, out-of-range IPv6 group"),
-    );
-}
-
-#[test]
-fn test_good_examples_04() {
-    valid_with_options(
-        "email@[2001:db8:0:0:0:0:1]",
-        Options {
-            allow_domain_literal: true,
-            ..Default::default()
-        },
-        Some("domain literal, too few IPv6 groups"),
-    );
-}
-
-#[test]
-fn test_good_examples_05() {
-    valid_with_options(
-        "email@[::ffff:127.0.0.256]",
-        Options {
-            allow_domain_literal: true,
-            ..Default::default()
-        },
-        Some("domain literal, out-of-range IPv4-mapped IPv6"),
-    );
-}
-
-#[test]
-fn test_good_examples_06() {
-    valid_with_options(
-        "email@[2001:dg8::1]",
-        Options {
-            allow_domain_literal: true,
-            ..Default::default()
-        },
-        Some("domain literal, non-hex IPv6 digit"),
-    );
-}
-
-#[test]
-fn test_good_examples_07() {
-    valid_with_options(
-        "email@[2001:dG8:0:0:0:0:0:1]",
-        Options {
-            allow_domain_literal: true,
-            ..Default::default()
-        },
-        Some("domain literal, non-hex IPv6 digit (mixed case)"),
-    );
-}
-
-#[test]
-fn test_good_examples_08() {
-    valid_with_options(
-        "email@[::fTzF:127.0.0.1]",
-        Options {
-            allow_domain_literal: true,
-            ..Default::default()
-        },
-        Some("domain literal, non-hex IPv4-mapped prefix"),
-    );
+    for address in [
+        "email@[127.0.0.1]",
+        "email@[192.168.2.1]",
+        "email@[2001:db8::1]",
+        "email@[2001:dB8:0:0:0:0:0:1]",
+        "email@[::fffF:127.0.0.1]",
+        "email@[IPv6:2001:db8::1]",
+        "email@[ipv6:::1]",
+    ] {
+        valid_with_options(
+            address,
+            Options::default().with_domain_literal(),
+            Some("valid IP address in domain literal"),
+        );
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -574,6 +509,35 @@ fn test_bad_example_20() {
         Error::UnsupportedDomainLiteral,
         Some("unsupported domain literal (4)"),
     );
+}
+
+#[test]
+fn test_bad_example_21() {
+    for (address, test_case) in [
+        ("email@[127.0.0.256]", "out-of-range IPv4 octet"),
+        ("email@[2001:db8::12345]", "out-of-range IPv6 group"),
+        ("email@[2001:db8:0:0:0:0:1]", "too few IPv6 groups"),
+        (
+            "email@[::ffff:127.0.0.256]",
+            "out-of-range IPv4-mapped IPv6",
+        ),
+        ("email@[2001:dg8::1]", "non-hex IPv6 digit"),
+        (
+            "email@[2001:dG8:0:0:0:0:0:1]",
+            "non-hex IPv6 digit (mixed case)",
+        ),
+        ("email@[::fTzF:127.0.0.1]", "non-hex IPv4-mapped prefix"),
+        ("email@[IPv6:127.0.0.1]", "IPv6 tag on an IPv4 address"),
+        ("email@[example.com]", "not an IP address"),
+        ("email@[]", "empty literal"),
+    ] {
+        expect_with_options(
+            address,
+            Options::default().with_domain_literal(),
+            Error::InvalidIPAddress,
+            Some(test_case),
+        );
+    }
 }
 
 // make sure Error impl Send + Sync

@@ -81,6 +81,16 @@ fn validator_invalid_addresses() {
 }
 
 #[test]
+fn validator_invalid_domain_literals() {
+    assert_invalid(&[
+        ("email@[127.0.0.256]", Error::InvalidIPAddress),
+        ("email@[2001:db8::12345]", Error::InvalidIPAddress),
+        ("email@[2001:db8:0:0:0:0:1]", Error::InvalidIPAddress),
+        ("email@[::ffff:127.0.0.256]", Error::InvalidIPAddress),
+    ]);
+}
+
+#[test]
 fn validator_invalid_newlines() {
     // Trailing or embedded newlines in the local part or domain are not allowed.
     assert_invalid(&[
@@ -118,18 +128,6 @@ fn differs_from_validator_quoted_local_part() {
         "\"test@test\"@example.com",
         r#""\\\011"@here.com"#,
         r#""\\\012"@here.com"#,
-    ]);
-}
-
-#[test]
-fn differs_from_validator_domain_literal_ip() {
-    // `validator` checks that a domain literal holds a valid IP address. This crate only
-    // checks that the literal contains `dtext` characters.
-    assert_valid(&[
-        "email@[127.0.0.256]",
-        "email@[2001:db8::12345]",
-        "email@[2001:db8:0:0:0:0:1]",
-        "email@[::ffff:127.0.0.256]",
     ]);
 }
 
