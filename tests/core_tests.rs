@@ -540,6 +540,24 @@ fn test_bad_example_21() {
     }
 }
 
+#[test]
+fn test_bad_example_22() {
+    for address in [
+        "foo@exam_ple.com",
+        "foo@exa!mple.com",
+        "foo@exa#mple.com",
+        "foo@example.c$m",
+        "foo@exa+mple.com",
+        "foo@ex'ample.com",
+    ] {
+        expect(
+            address,
+            Error::InvalidCharacter,
+            Some("domain label may only contain letters, digits and hyphens"),
+        );
+    }
+}
+
 // make sure Error impl Send + Sync
 fn is_send<T: Send>() {}
 fn is_sync<T: Sync>() {}

@@ -77,6 +77,8 @@ fn validator_invalid_addresses() {
             Error::InvalidCharacter,
         ),
         ("trailingdot@shouldfail.com.", Error::SubDomainEmpty),
+        // Underscores are not allowed in domain labels.
+        ("John.Doe@exam_ple.com", Error::InvalidCharacter),
     ]);
 }
 
@@ -129,11 +131,4 @@ fn differs_from_validator_quoted_local_part() {
         r#""\\\011"@here.com"#,
         r#""\\\012"@here.com"#,
     ]);
-}
-
-#[test]
-fn differs_from_validator_underscore_in_domain() {
-    // `validator` restricts domain labels to letters, digits and '-'. This crate allows any
-    // `atext` character inside a label.
-    assert_valid(&["John.Doe@exam_ple.com"]);
 }

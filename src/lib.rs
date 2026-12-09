@@ -954,7 +954,9 @@ fn parse_text_domain(part: &str, options: Options) -> Result<(), Error> {
             return Error::SubDomainTooLong.into();
         }
 
-        if !is_atom(sub_part) {
+        // RFC 1034 §3.5 (and RFC 5321 `Ldh-str`) restrict ASCII label characters to letters,
+        // digits and hyphen; RFC 6531 `U-label` allows non-ASCII characters.
+        if !sub_part.chars().all(is_domain_label_char) {
             return Error::InvalidCharacter.into();
         }
 
@@ -1040,6 +1042,10 @@ fn is_atext(c: char) -> bool {
 
 fn is_atom(s: &str) -> bool {
     !s.is_empty() && s.chars().all(is_atext)
+}
+
+fn is_domain_label_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '-' || !c.is_ascii()
 }
 
 fn is_dot_atom_text(s: &str) -> bool {
