@@ -1,6 +1,6 @@
 [package]
 name = "email_address"
-version = "0.2.10"
+version = "0.3.0"
 description = "A Rust crate providing an implementation of an RFC-compliant `EmailAddress` newtype. "
 documentation = "https://docs.rs/email_address/"
 repository = "https://github.com/johnstonskj/rust-email_address.git"
