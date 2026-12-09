@@ -29,6 +29,9 @@ sqlx = { optional = true, version = "0.9" }
 utoipa = { optional = true, version = "6.0" }
 zeroize = { optional = true, version = "1.9", features = ["zeroize_derive"] }
 
+[lints]
+workspace = true
+
 [dev-dependencies]
 claims = "0.8.0"
 serde_assert = "0.8.0"
