@@ -81,6 +81,17 @@ assert_eq!(
 
 ## Changes
 
+### Version 0.3.0
+
+* **Breaking**: domain literals must now contain a valid IPv4 or IPv6 address (the
+  RFC 5321 `IPv6:` tag is optional), otherwise `Error::InvalidIPAddress` is returned.
+  Previously any `dtext` content, such as `[127.0.0.256]`, was accepted.
+* **Breaking**: ASCII characters in domain labels are now restricted to letters, digits,
+  and hyphen (RFC 1034 / RFC 5321 `Ldh-str`); characters such as `_` now return
+  `Error::InvalidCharacter`. Non-ASCII characters are still allowed for IDN labels.
+* The package now inherits the `[workspace.lints]` configuration.
+* Added test cases from the `validator` crate (#16).
+
 ### Version 0.2.10
 
 * Merged pull requests:
