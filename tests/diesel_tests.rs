@@ -1,7 +1,7 @@
 //!
 //! Tests for the `diesel_support` feature of the `email_address` crate.
 //!
-//! Added by GitHub issue #58: [Optional `diesel` feature for `EmailAddress` columns](https://github.com/johnstonskj/rust-email_address/issues/58)
+//! Added by GitHub PR #63: [Add an optional diesel feature for EmailAddress columns](https://github.com/johnstonskj/rust-email_address/pull/63)
 //!
 #![cfg(feature = "diesel")]
 
@@ -19,7 +19,7 @@ fn connection() -> SqliteConnection {
 }
 
 #[test]
-// [GitHub Issue #58] Feature test
+// [GitHub PR #63, Issue #58] Feature test
 fn test_round_trip() {
     let email = assert_ok!(EmailAddress::from_str("simple@example.com"));
     let mut connection = connection();
@@ -31,7 +31,7 @@ fn test_round_trip() {
 }
 
 #[test]
-// [GitHub Issue #58] Feature test
+// [GitHub PR #63, Issue #58] Feature test
 fn test_round_trip_nullable() {
     let email = assert_ok!(EmailAddress::from_str("simple@example.com"));
     let mut connection = connection();
@@ -44,7 +44,7 @@ fn test_round_trip_nullable() {
 }
 
 #[test]
-// [GitHub Issue #58] Feature test
+// [GitHub PR #63, Issue #58] Feature test
 fn test_read_invalid_value() {
     let mut connection = connection();
     let error = assert_err!(
