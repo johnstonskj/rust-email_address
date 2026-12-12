@@ -173,6 +173,18 @@
 //!                     obs-dtext          ;  "[", "]", or "\"
 //! ```
 //!
+//! From RFC 5321, §4.1.3. [Address Literals](https://tools.ietf.org/html/rfc5321#section-4.1.3),
+//! the content of a `domain-literal` must be an IP address; this crate also accepts an IPv6
+//! address without the "IPv6:" tag:
+//!
+//! ```ebnf
+//! address-literal  = "[" ( IPv4-address-literal /
+//!                    IPv6-address-literal /
+//!                    General-address-literal ) "]"
+//!
+//! IPv6-address-literal  = "IPv6:" IPv6-addr
+//! ```
+//!
 //! RFC 3696, §3. [Restrictions on email addresses](https://tools.ietf.org/html/rfc3696#section-3)
 //! describes in detail the quoting of characters in an address.
 //!
@@ -282,6 +294,7 @@ use core::{
     cmp::Ordering,
     fmt::{Debug, Display, Formatter},
     hash::Hash,
+    net::{Ipv4Addr, Ipv6Addr},
     str::FromStr,
 };
 
@@ -320,6 +333,7 @@ pub(crate) const LOCAL_PART_MAX_LENGTH: usize = 64;
 // see: https://www.rfc-editor.org/errata_search.php?rfc=3696&eid=1690
 pub(crate) const DOMAIN_MAX_LENGTH: usize = 254;
 pub(crate) const SUB_DOMAIN_MAX_LENGTH: usize = 63;
+const IPV6_TAG: &str = "IPv6:";
 
 const SP: char = ' ';
 const HTAB: char = '\t';
@@ -941,7 +955,9 @@ fn parse_text_domain(part: &str, options: Options) -> Result<(), Error> {
             return Error::SubDomainTooLong.into();
         }
 
-        if !is_atom(sub_part) {
+        // RFC 1034 §3.5 (and RFC 5321 `Ldh-str`) restrict ASCII label characters to letters,
+        // digits and hyphen; RFC 6531 `U-label` allows non-ASCII characters.
+        if !sub_part.chars().all(is_domain_label_char) {
             return Error::InvalidCharacter.into();
         }
 
@@ -956,10 +972,23 @@ fn parse_text_domain(part: &str, options: Options) -> Result<(), Error> {
 }
 
 fn parse_literal_domain(part: &str) -> Result<(), Error> {
-    if part.chars().all(is_dtext_char) {
-        return Ok(());
+    if !part.chars().all(is_dtext_char) {
+        return Error::InvalidCharacter.into();
     }
-    Error::InvalidCharacter.into()
+    // As per RFC 5321 §4.1.3 the only address literals in use are IPv4 and IPv6 (the only
+    // registered `Standardized-tag` is "IPv6"). The "IPv6:" tag is optional here, as many
+    // addresses in the wild omit it.
+    let is_valid = match part.get(..IPV6_TAG.len()) {
+        Some(tag) if tag.eq_ignore_ascii_case(IPV6_TAG) => {
+            part[IPV6_TAG.len()..].parse::<Ipv6Addr>().is_ok()
+        }
+        _ => part.parse::<Ipv4Addr>().is_ok() || part.parse::<Ipv6Addr>().is_ok(),
+    };
+    if is_valid {
+        Ok(())
+    } else {
+        Error::InvalidIPAddress.into()
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1014,6 +1043,10 @@ fn is_atext(c: char) -> bool {
 
 fn is_atom(s: &str) -> bool {
     !s.is_empty() && s.chars().all(is_atext)
+}
+
+fn is_domain_label_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '-' || !c.is_ascii()
 }
 
 fn is_dot_atom_text(s: &str) -> bool {
