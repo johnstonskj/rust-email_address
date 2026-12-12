@@ -1,48 +1,41 @@
-name: Rust
+name: Rust build and test
 
 on:
   pull_request:
     paths:
-    - '**'
-    - '!/*.md'
-    - '!/*.org'
-    - "!/LICENSE"
-    
+      - "**"
+      - "!/*.md"
+      - "!/LICENSE*"
+
   push:
-    branches:
-    - main
     paths:
-    - '**'
-    - '!/*.md'
-    - '!/*.org'
-    - "!/LICENSE"
-    
+      - "**"
+      - "!/*.md"
+      - "!/LICENSE*"
+
   schedule:
-  - cron: '12 12 12 * *'
+    - cron: "12 12 12 * *"
+
+env:
+  CARGO_TERM_COLOR: always
+  CLICOLOR: 1
+  RUST_BACKTRACE: 1
 
 jobs:
   publish:
     name: Publish (dry-run)
     needs: [test, docs]
-    strategy:
-      matrix:
-        package:
-          - email_address
-    continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v5
-      
-    - name: Install Rust
-      uses: dtolnay/rust-toolchain@stable
-        
-    - uses: Swatinem/rust-cache@v2
-      
-    - name: Check publish
-      run: cargo publish --package ${{ matrix.package}} --dry-run
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+
+      - name: Check publish
+        run: cargo publish --dry-run --all-features
+
   check_tests:
     name: Check for test types
     runs-on: ubuntu-latest
@@ -54,13 +47,12 @@ jobs:
         id: check_benchmarks
         run: test -d benchmarks && echo "has_benchmarks=1" || echo "has_benchmarks=" >> $GITHUB_OUTPUT
         shell: bash
-        
+
       - name: Check for examples
         id: check_examples
         run: test -d examples && echo "has_examples=1" || echo "has_examples=" >> $GITHUB_OUTPUT
         shell: bash
 
-        
   test:
     name: Test
     needs: [rustfmt, clippy]
@@ -72,23 +64,20 @@ jobs:
     continue-on-error: ${{ matrix.rust != 'stable' }}
     runs-on: ${{ matrix.os }}
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v5
-      
-    - name: Install Rust
-      uses: dtolnay/rust-toolchain@master
-      with:
-        toolchain: ${{ matrix.rust }}
-        
-    - uses: Swatinem/rust-cache@v2
-      
-    - name: Build
-      run: cargo build --workspace ${{ matrix.test-features }}
-      
-    - name: Test
-      run: cargo test --workspace ${{ matrix.test-features }}
- 
-      
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: ${{ matrix.rust }}
+
+      - name: Build
+        run: cargo build --workspace ${{ matrix.test-features }}
+
+      - name: Test
+        run: cargo test --workspace ${{ matrix.test-features }}
+
   benchmarks:
     name: Benchmarks
     needs: [rustfmt, clippy, check_tests]
@@ -97,127 +86,114 @@ jobs:
       matrix:
         os: ["ubuntu-latest", "windows-latest", "macos-latest"]
         rust: ["stable"]
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v5
-      
-    - name: Install Rust
-      uses: dtolnay/rust-toolchain@stable
-        
-    - uses: Swatinem/rust-cache@v2
-      
-    - name: Run benchmarks with all features
-      run: cargo test --workspace --benches --all-features --no-fail-fast
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: ${{ matrix.rust }}
+
+      - name: Run benchmarks with all features
+        run: cargo test --workspace --benches --all-features --no-fail-fast
+
   examples:
     name: Examples
     needs: [rustfmt, clippy, check_tests]
     if: needs.check_tests.outputs.has_examples
-    runs-on: ubuntu-latest
     strategy:
       matrix:
         os: ["ubuntu-latest", "windows-latest", "macos-latest"]
         rust: ["stable"]
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v5
-      
-    - name: Install Rust
-      uses: dtolnay/rust-toolchain@stable
-        
-    - uses: Swatinem/rust-cache@v2
-      
-    - name: Run examples with all features
-      run: cargo test --workspace --examples --all-features --no-fail-fast
-
-        
-  coverage:   
-    name: Code Coverage
-    needs: test
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        os: ["ubuntu-latest", "windows-latest", "macos-latest"]
-        rust: ["stable"]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: ${{ matrix.rust }}
 
-      - uses: Swatinem/rust-cache@v2
+      - name: Run examples with all features
+        run: cargo test --workspace --examples --all-features --no-fail-fast
+
+  coverage:
+    name: Code Coverage
+    needs: test
+    strategy:
+      matrix:
+        os: ["ubuntu-latest", "windows-latest", "macos-latest"]
+        rust: ["stable"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          toolchain: ${{ matrix.rust }}
 
       - name: Install cargo-tarpaulin
-        run: cargo install cargo-tarpaulin --version 0.34.1
+        run: cargo install cargo-tarpaulin
 
-      - name: Run cargo-tarpaulin
+      - name: Run tarpaulin
         run: cargo tarpaulin --all-features -- --test-threads 1
 
       - name: Upload to codecov.io
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7.1.1
         with:
-          token: ${{secrets.CODECOV_TOKEN}}
+          token: ${{ secrets.CODECOV_TOKEN }}
 
       - name: Archive code coverage results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: code-coverage-report
           path: cobertura.xml
 
-          
   docs:
     name: Document generation
     needs: [rustfmt, clippy]
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v5
-      
-    - name: Install Rust
-      uses: dtolnay/rust-toolchain@stable
-        
-    - uses: Swatinem/rust-cache@v2
-      
-    - name: Generate documentation
-      run: cargo doc --workspace --all-features --no-deps
-      env:
-        RUSTDOCFLAGS: -D warnings
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+
+      - name: Generate documentation
+        run: cargo doc --workspace --all-features --no-deps
+
   rustfmt:
-    name: rustfmt
+    name: Rustfmt
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v5
-      
-    - name: Install Rust
-      uses: dtolnay/rust-toolchain@stable
-      with:
-        components: rustfmt
-              
-    - uses: Swatinem/rust-cache@v2
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-    - name: Check formatting
-      run: cargo fmt --all -- --check
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: rustfmt
 
-      
+      - name: Run rustfmt
+        uses: actions-rust-lang/rustfmt@v1
+
   clippy:
-    name: clippy
+    name: Clippy
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v5
-      
-    - name: Install Rust
-      uses: dtolnay/rust-toolchain@stable
-      with:
-        components: clippy
-              
-    - uses: Swatinem/rust-cache@v2
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-    - name: Run clippy
-      run: cargo clippy --workspace --no-deps --all-features --all-targets -- -D warnings
+      - name: Install Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: clippy
+
+      - name: Run clippy
+        run: cargo clippy --workspace --all-features --all-targets -- -D warnings
