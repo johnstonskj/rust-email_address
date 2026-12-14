@@ -38,14 +38,14 @@ pub struct Options {
     ///
     /// assert!(
     ///     EmailAddress::parse_with_options(
-    ///         "email@[127.0.0.256]",
+    ///         "email@[127.0.0.1]",
     ///         Options::default().with_domain_literal()
     ///     ).is_ok()
     /// );
     ///
     /// assert_eq!(
     ///     EmailAddress::parse_with_options(
-    ///         "email@[127.0.0.256]",
+    ///         "email@[127.0.0.1]",
     ///         Options::default().without_domain_literal()
     ///     ),
     ///     Err(Error::UnsupportedDomainLiteral),

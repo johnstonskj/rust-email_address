@@ -173,6 +173,18 @@
 //!                     obs-dtext          ;  "[", "]", or "\"
 //! ```
 //!
+//! From RFC 5321, §4.1.3. [Address Literals](https://tools.ietf.org/html/rfc5321#section-4.1.3),
+//! the content of a `domain-literal` must be an IP address; this crate also accepts an IPv6
+//! address without the "IPv6:" tag:
+//!
+//! ```ebnf
+//! address-literal  = "[" ( IPv4-address-literal /
+//!                    IPv6-address-literal /
+//!                    General-address-literal ) "]"
+//!
+//! IPv6-address-literal  = "IPv6:" IPv6-addr
+//! ```
+//!
 //! RFC 3696, §3. [Restrictions on email addresses](https://tools.ietf.org/html/rfc3696#section-3)
 //! describes in detail the quoting of characters in an address.
 //!
@@ -262,6 +274,8 @@
 //!   legacy reasons this feature is also named `sqlx`.
 //! * **sqlx_postgres** — enables support for the PostgreSQL backend of the
 //!   [sqlx](https://crates.io/crates/sqlx) crate.
+//! * **diesel_support** — enables support for the [diesel](https://crates.io/crates/diesel) crate,
+//!   so `EmailAddress` can be used for `Text` columns and validates the values it reads.
 //! * **utoipa_support** — enables support for the [utoipa](https://crates.io/crates/utoipa) crate,
 //!   thereby allowing type-safe generation of OpenAPI documentation for the `EmailAddress` type.
 //! * **zeroize_support** — enables support for the [zeroize](https://crates.io/crates/zeroize)
@@ -269,20 +283,22 @@
 //!   address is dropped.
 //!
 
-#[cfg(not(feature = "std"))]
+#![cfg_attr(not(feature = "std"), no_std)]
+
 extern crate alloc;
 
+use alloc::{
+    borrow::{Cow, ToOwned},
+    format,
+    string::String,
+};
 use core::{
     cmp::Ordering,
     fmt::{Debug, Display, Formatter},
     hash::Hash,
+    net::{Ipv4Addr, Ipv6Addr},
     str::FromStr,
 };
-
-#[cfg(not(feature = "std"))]
-use alloc::borrow::Cow;
-#[cfg(feature = "std")]
-use std::borrow::Cow;
 
 #[cfg(feature = "serde_support")]
 use serde::{Deserialize, Serialize, Serializer};
@@ -292,6 +308,15 @@ use sqlx::{Database, Decode, Encode, Type, encode::IsNull, error::BoxDynError};
 
 #[cfg(feature = "sqlx_postgres")]
 use sqlx::postgres::{PgHasArrayType, PgTypeInfo};
+
+#[cfg(feature = "diesel")]
+use diesel::{
+    backend::Backend,
+    deserialize::{self, FromSql, FromSqlRow},
+    expression::AsExpression,
+    serialize::{self, Output, ToSql},
+    sql_types::Text,
+};
 
 #[cfg(feature = "zeroize")]
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -309,6 +334,7 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "zeroize", derive(Zeroize, ZeroizeOnDrop))]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema), schema(format = Email, description = ""))]
+#[cfg_attr(feature = "diesel", derive(AsExpression, FromSqlRow), diesel(sql_type = Text))]
 pub struct EmailAddress(String);
 
 // ------------------------------------------------------------------------------------------------
@@ -319,6 +345,7 @@ pub(crate) const LOCAL_PART_MAX_LENGTH: usize = 64;
 // see: https://www.rfc-editor.org/errata_search.php?rfc=3696&eid=1690
 pub(crate) const DOMAIN_MAX_LENGTH: usize = 254;
 pub(crate) const SUB_DOMAIN_MAX_LENGTH: usize = 63;
+const IPV6_TAG: &str = "IPv6:";
 
 const SP: char = ' ';
 const HTAB: char = '\t';
@@ -343,7 +370,7 @@ const MAILTO_URI_PREFIX: &str = "mailto:";
 // ------------------------------------------------------------------------------------------------
 
 impl Display for EmailAddress {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         write!(f, "{}", self.0)
     }
 }
@@ -371,7 +398,7 @@ impl Eq for EmailAddress {}
 // ------------------------------------------------------------------------------------------------
 
 impl Hash for EmailAddress {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         let (left, right) = split_at(&self.0).unwrap();
         left.hash(state);
         // Avoid allocating if right is already lowercase ASCII.
@@ -396,7 +423,7 @@ impl Ord for EmailAddress {
 }
 
 impl PartialOrd for EmailAddress {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -458,7 +485,7 @@ impl<'de> Deserialize<'de> for EmailAddress {
         impl Visitor<'_> for EmailAddressVisitor {
             type Value = EmailAddress;
 
-            fn expecting(&self, fmt: &mut Formatter<'_>) -> std::fmt::Result {
+            fn expecting(&self, fmt: &mut Formatter<'_>) -> core::fmt::Result {
                 fmt.write_str("string containing a valid email address")
             }
 
@@ -535,6 +562,30 @@ where
 {
     fn array_type_info() -> PgTypeInfo {
         <String as PgHasArrayType>::array_type_info()
+    }
+}
+
+#[cfg(feature = "diesel")]
+impl<DB> ToSql<Text, DB> for EmailAddress
+where
+    DB: Backend,
+    str: ToSql<Text, DB>,
+{
+    fn to_sql<'b>(&'b self, out: &mut Output<'b, '_, DB>) -> serialize::Result {
+        self.0.as_str().to_sql(out)
+    }
+}
+
+#[cfg(feature = "diesel")]
+impl<DB> FromSql<Text, DB> for EmailAddress
+where
+    DB: Backend,
+    String: FromSql<Text, DB>,
+{
+    fn from_sql(bytes: DB::RawValue<'_>) -> deserialize::Result<Self> {
+        let address = String::from_sql(bytes)?;
+        validate_address(&address, Default::default())?;
+        Ok(Self(address))
     }
 }
 
@@ -808,6 +859,11 @@ fn is_uri_reserved(c: char) -> bool {
 }
 
 fn parse_address(address: &str, options: Options) -> Result<EmailAddress, Error> {
+    validate_address(address, options)?;
+    Ok(EmailAddress(address.to_owned()))
+}
+
+fn validate_address(address: &str, options: Options) -> Result<(), Error> {
     //
     // Deals with cases of '@' in `local-part`, if it is quoted they are legal, if
     // not then they'll return an `InvalidCharacter` error later.
@@ -823,8 +879,7 @@ fn parse_address(address: &str, options: Options) -> Result<EmailAddress, Error>
         (true, true, false) => Err(Error::InvalidCharacter),
         _ => {
             parse_local_part(local_part, options)?;
-            parse_domain(domain, options)?;
-            Ok(EmailAddress(address.to_owned()))
+            parse_domain(domain, options)
         }
     }
 }
@@ -955,10 +1010,23 @@ fn parse_text_domain(part: &str, options: Options) -> Result<(), Error> {
 }
 
 fn parse_literal_domain(part: &str) -> Result<(), Error> {
-    if part.chars().all(is_dtext_char) {
-        return Ok(());
+    if !part.chars().all(is_dtext_char) {
+        return Error::InvalidCharacter.into();
     }
-    Error::InvalidCharacter.into()
+    // As per RFC 5321 §4.1.3 the only address literals in use are IPv4 and IPv6 (the only
+    // registered `Standardized-tag` is "IPv6"). The "IPv6:" tag is optional here, as many
+    // addresses in the wild omit it.
+    let is_valid = match part.get(..IPV6_TAG.len()) {
+        Some(tag) if tag.eq_ignore_ascii_case(IPV6_TAG) => {
+            part[IPV6_TAG.len()..].parse::<Ipv6Addr>().is_ok()
+        }
+        _ => part.parse::<Ipv4Addr>().is_ok() || part.parse::<Ipv6Addr>().is_ok(),
+    };
+    if is_valid {
+        Ok(())
+    } else {
+        Error::InvalidIPAddress.into()
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
