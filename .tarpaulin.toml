@@ -15,3 +15,7 @@ no-default-features = true
 features = "serde_support"
 
 # SQLX feature, in debug mode -- TBD
+
+# Output Files: Cobertura for machines, HTML for humans.
+[report]
+out = ["Html", "Xml"]
