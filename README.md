@@ -191,7 +191,7 @@ be dual licensed as above, without any additional terms or conditions.
   `InvalidCharacter`.
 * Feature: Pull Request #19 -- Allow configuring minimum number of subdomains.
 * Feature: Pull Request #20 -- Add option to disallow domain literals.
-* Feature: Pull Request #22 -- Handle a single qoute in local part of email
+* Feature: Pull Request #22 -- Handle a single quote in local part of email
 
 Thanks to [ghandic](https://github.com/ghandic),
 [blaine-arcjet](https://github.com/blaine-arcjet),
