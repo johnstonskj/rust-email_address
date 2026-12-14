@@ -77,7 +77,7 @@ jobs:
 
       - name: Test
         run: cargo test --workspace ${{ matrix.test-features }}
-        
+
   no_std:
     name: Build without std
     needs: [rustfmt, clippy]
@@ -86,18 +86,18 @@ jobs:
         features: ["", "--features serde_support", "--features diesel_support"]
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v5
-      
-    - name: Install Rust
-      uses: dtolnay/rust-toolchain@stable
-      with:
-        targets: thumbv7em-none-eabihf
-        
-    - uses: Swatinem/rust-cache@v2
-      
-    - name: Build
-      run: cargo build --target thumbv7em-none-eabihf --no-default-features ${{ matrix.features }}
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabihf
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --target thumbv7em-none-eabihf --no-default-features ${{ matrix.features }}
 
   benchmarks:
     name: Benchmarks
@@ -162,18 +162,20 @@ jobs:
         run: cargo install cargo-tarpaulin
 
       - name: Run tarpaulin
-        run: cargo tarpaulin --all-features -- --test-threads 1
+        run: cargo tarpaulin --verbose --workspace --timeout 120
 
       - name: Upload to codecov.io
         uses: codecov/codecov-action@v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./cobertura.xml
+          fail_ci_if_error: true
 
       - name: Archive code coverage results
         uses: actions/upload-artifact@v7
         with:
           name: code-coverage-report
-          path: cobertura.xml
+          path: ./cobertura.xml
 
   docs:
     name: Document generation
