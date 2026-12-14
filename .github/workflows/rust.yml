@@ -162,7 +162,7 @@ jobs:
         run: cargo install cargo-tarpaulin
 
       - name: Run tarpaulin
-        run: cargo tarpaulin --verbose --workspace --timeout 120
+        run: cargo tarpaulin --verbose ----config .tarpaulin.toml --timeout 120
 
       - name: Upload to codecov.io
         uses: codecov/codecov-action@v7.1.1
