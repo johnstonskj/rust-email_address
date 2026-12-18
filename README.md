@@ -141,6 +141,12 @@ be dual licensed as above, without any additional terms or conditions.
 
 ## Changes
 
+### Version 0.3.1
+
+* Fix: added a package `includes` list in `Cargo.toml` to filter out development
+  files, explicitly `mise.toml` as noted in bug
+  [#66](https://github.com/johnstonskj/rust-email_address/issues/66).
+
 ### Version 0.3.0
 
 * **Breaking**: domain literals must now contain a valid IPv4 or IPv6 address (the
