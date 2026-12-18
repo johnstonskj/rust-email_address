@@ -1,18 +1,30 @@
 # Default features, in release mode
-[default_release]
+[default_features-release]
+release = true
+
+# Default features, in debug mode
+[default_features-debug]
+release = false
+
+# All features, in release mode
+[all_features-release]
+all-features = true
 release = true
 
 # All features, in debug mode
-[all_features]
+[all_features-debug]
 all-features = true
+release = false
 
 # No std, in debug mode
 [no_std]
 no-default-features = true
+release = false
 
 # Serde feature, in debug mode
 [default_serde]
 features = "serde_support"
+release = false
 
 # SQLX feature, in debug mode -- TBD
 
