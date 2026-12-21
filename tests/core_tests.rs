@@ -230,6 +230,35 @@ fn test_touri() {
     assert_eq!(email.to_uri(), String::from("mailto:коля@пример.рф"));
 }
 
+#[test]
+fn test_touri_encodes_characters_not_allowed_in_uri() {
+    // RFC 6068 section 2: characters that cannot appear in a URI must be
+    // percent-encoded in the addr-spec of a mailto URI.
+    let email = EmailAddress::from_str("!#$%&'*+-/=?^_`.{|}~@example.com").unwrap();
+    assert_eq!(
+        email.to_uri(),
+        String::from("mailto:%21%23%24%25%26%27%2A%2B-%2F%3D%3F%5E_%60.%7B%7C%7D~@example.com")
+    );
+
+    let email = EmailAddress::from_str("\"john doe\"@example.com").unwrap();
+    assert_eq!(
+        email.to_uri(),
+        String::from("mailto:%22john%20doe%22@example.com")
+    );
+
+    let email = EmailAddress::from_str("\"Joe.\\\\Blow\"@example.com").unwrap();
+    assert_eq!(
+        email.to_uri(),
+        String::from("mailto:%22Joe.%5C%5CBlow%22@example.com")
+    );
+
+    let email = EmailAddress::from_str("\"<a>\"@example.com").unwrap();
+    assert_eq!(
+        email.to_uri(),
+        String::from("mailto:%22%3Ca%3E%22@example.com")
+    );
+}
+
 // ------------------------------------------------------------------------------------------------
 
 fn expect(address: &str, error: Error, test_case: Option<&str>) {

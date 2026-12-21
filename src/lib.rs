@@ -827,7 +827,7 @@ impl EmailAddress {
 fn encode(address: &str) -> String {
     let mut result = String::new();
     for c in address.chars() {
-        if is_uri_reserved(c) {
+        if is_uri_reserved(c) || is_uri_excluded(c) {
             result.push_str(&format!("%{:02X}", c as u8))
         } else {
             result.push(c);
@@ -856,6 +856,21 @@ fn is_uri_reserved(c: char) -> bool {
         || c == '?'
         || c == '['
         || c == ']'
+}
+
+fn is_uri_excluded(c: char) -> bool {
+    // ASCII characters that may appear in an address but not in a URI (RFC 3986), so
+    // RFC 6068 section 2 requires them to be percent-encoded.
+    c == ' '
+        || c == '"'
+        || c == '<'
+        || c == '>'
+        || c == '\\'
+        || c == '^'
+        || c == '`'
+        || c == '{'
+        || c == '|'
+        || c == '}'
 }
 
 fn parse_address(address: &str, options: Options) -> Result<EmailAddress, Error> {
