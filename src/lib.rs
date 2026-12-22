@@ -878,10 +878,46 @@ fn validate_address(address: &str, options: Options) -> Result<(), Error> {
         (true, true, true) => Err(Error::MissingDisplayName),
         (true, true, false) => Err(Error::InvalidCharacter),
         _ => {
+            parse_display_name(display)?;
             parse_local_part(local_part, options)?;
             parse_domain(domain, options)
         }
     }
+}
+
+///
+/// In an RFC 5322 address list a comma separates addresses, so a display name may only
+/// contain one inside a quoted string or a comment. Without this check a header value such
+/// as `With, Comma <a@example.net>`, which holds two addresses, was accepted as one.
+///
+fn parse_display_name(display: &str) -> Result<(), Error> {
+    let mut in_quote = false;
+    let mut comment_depth = 0_usize;
+    let mut escaped = false;
+
+    for c in display.chars() {
+        if escaped {
+            escaped = false;
+        } else if (in_quote || comment_depth > 0) && c == ESC {
+            escaped = true;
+        } else if in_quote {
+            if c == DQUOTE {
+                in_quote = false;
+            }
+        } else if c == '(' {
+            comment_depth += 1;
+        } else if comment_depth > 0 {
+            if c == ')' {
+                comment_depth -= 1;
+            }
+        } else if c == DQUOTE {
+            in_quote = true;
+        } else if c == ',' {
+            return Error::InvalidCharacter.into();
+        }
+    }
+
+    Ok(())
 }
 
 fn split_parts(address: &str) -> Result<(&str, &str, &str), Error> {
