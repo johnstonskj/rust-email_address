@@ -695,3 +695,26 @@ fn test_quoted_local_part_with_display_like_text() {
     assert_eq!(email.local_part(), "\"User <user@example.com>\"");
     assert_eq!(email.domain(), "example.com");
 }
+
+// Regression test: GitHub issue #51
+#[test]
+fn test_display_name_with_unquoted_comma() {
+    assert_eq!(
+        EmailAddress::from_str("With, Comma <a@example.net>"),
+        Err(Error::InvalidCharacter),
+    );
+    assert_eq!(
+        EmailAddress::from_str("Doe, John <john.doe@example.com>"),
+        Err(Error::InvalidCharacter),
+    );
+
+    let email = EmailAddress::from_str("\"With, Comma\" <a@example.net>").unwrap();
+    assert_eq!(email.display_part(), "\"With, Comma\"");
+    assert_eq!(email.email(), "a@example.net");
+
+    let email = EmailAddress::from_str("\"Doe\\\", John\" <john.doe@example.com>").unwrap();
+    assert_eq!(email.display_part(), "\"Doe\\\", John\"");
+
+    let email = EmailAddress::from_str("John (Doe, J.) <john.doe@example.com>").unwrap();
+    assert_eq!(email.display_part(), "John (Doe, J.)");
+}
